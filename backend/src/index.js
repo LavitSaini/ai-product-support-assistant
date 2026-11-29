@@ -10,6 +10,8 @@ import connectDB from "./config/db.js";
 import authRouter from "./routes/auth.route.js";
 import productRouter from "./routes/product.route.js";
 import manualRouter from "./routes/manual.route.js";
+import supportRouter from "./routes/support.route.js";
+import conversationRouter from "./routes/conversation.route.js";
 
 dotenv.config();
 
@@ -34,6 +36,8 @@ app.get("/api/v1/health", (req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/products", productRouter);
 app.use("/api/manuals", manualRouter);
+app.use("/api/support", supportRouter);
+app.use("/api/conversation", conversationRouter);
 
 app.listen(PORT, () => {
   console.log("Server is listening on PORT " + PORT);

@@ -5,6 +5,7 @@ import { generateCloudinaryUploadSignature } from "../utils/cloudinary.util.js";
 import Manual from "../models/Manual.model.js";
 import cloudinary from "../config/cloudinary.js";
 import { enqueueManualProcessing } from "../jobs/manual.queue.js";
+import manualQueue from "../jobs/manual.queue.js";
 
 export const generateProductManualUploadSignature = async (req, res) => {
   try {
@@ -80,9 +81,9 @@ export const saveProductManualMetadata = async (req, res) => {
 
     // 1. Validate product ID
     if (!mongoose.Types.ObjectId.isValid(productId)) {
-      return res.status(400).json({
+      return res.status(404).json({
         success: false,
-        message: "Invalid product ID.",
+        message: "Product not found!",
       });
     }
 
@@ -222,6 +223,159 @@ export const saveProductManualMetadata = async (req, res) => {
   }
 };
 
-export const getProductManuals = async (req, res) => {};
+export const getProductManuals = async (req, res) => {
+  try {
+    const { productId } = req.params;
 
-export const getSingleManual = async (req, res) => {};
+    // 1. Validate product ID
+    if (!mongoose.Types.ObjectId.isValid(productId)) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found!",
+      });
+    }
+
+    // 2. Check whether the product exists
+    const product = await Product.findOne({
+      _id: productId,
+      isActive: true,
+    }).lean();
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found.",
+      });
+    }
+
+    // 3. Fetch manuals associated with this product
+    const manuals = await Manual.find({ productId })
+      .select("title version language status createdAt updatedAt")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: manuals.length,
+      product: {
+        id: product._id,
+        name: product.name,
+        brand: product.brand,
+        modelNumber: product.modelNumber,
+      },
+      manuals,
+    });
+  } catch (error) {
+    console.error("Get product manuals error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch product manuals.",
+    });
+  }
+};
+
+export const getSingleManual = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // 1. Validate manual ID
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({
+        success: false,
+        message: "Manual not found!",
+      });
+    }
+
+    // 2. Fetch manual and its associated product
+    const manual = await Manual.findById(id)
+      .populate("productId", "name brand modelNumber imageUrl")
+      .select("title version language status productId createdAt updatedAt")
+      .lean();
+
+    if (!manual) {
+      return res.status(404).json({
+        success: false,
+        message: "Manual not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      manual,
+    });
+  } catch (error) {
+    console.error("Get single manual error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch manual.",
+    });
+  }
+};
+
+export const getManualProcessingStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // 1. Validate manual ID
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({
+        success: false,
+        message: "Manual not found!",
+      });
+    }
+
+    if (req.user.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only admins can get manual processing status.",
+      });
+    }
+
+    // 2. Fetch manual from MongoDB
+    const manual = await Manual.findById(id)
+      .select("status pageCount processedAt processingError updatedAt")
+      .lean();
+
+    if (!manual) {
+      return res.status(404).json({
+        success: false,
+        message: "Manual not found.",
+      });
+    }
+
+    // 3. Find the associated BullMQ job
+    const job = await manualQueue.getJob(id);
+
+    let jobState = null;
+    let progress = null;
+
+    if (job) {
+      jobState = await job.getState();
+      progress = job.progress;
+    }
+
+    // 4. Return processing status
+    return res.status(200).json({
+      success: true,
+      data: {
+        manualId: id,
+        status: manual.status,
+        pageCount: manual.pageCount,
+        processedAt: manual.processedAt,
+        processingError: manual.processingError,
+        updatedAt: manual.updatedAt,
+        jobState,
+        progress,
+      },
+    });
+  } catch (error) {
+    console.error("Get manual processing status error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch manual processing status.",
+    });
+  }
+};

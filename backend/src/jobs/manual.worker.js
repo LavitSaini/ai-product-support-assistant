@@ -11,6 +11,8 @@ import { downloadPdf } from "../utils/download.util.js";
 import { extractPdfPages } from "../utils/pdf.util.js";
 
 import { extractTablesFromPage } from "../utils/table-extraction.util.js";
+import { generateAndSaveManualChunks } from "../utils/manual-chunking.util.js";
+import { uploadManualChunksToQdrant } from "../utils/manual-vectorization.util.js";
 
 const QUEUE_NAME = "manual-processing";
 
@@ -107,9 +109,27 @@ const processManual = async (job) => {
       pageNumber: { $gt: totalPages },
     });
 
-    await job.updateProgress(90);
+    await job.updateProgress(75);
 
-    // 5. Mark manual as completed
+    // 5. Generate and save chunks in MongoDB.
+    console.log("Generating manual chunks...");
+
+    const chunkingResult = await generateAndSaveManualChunks(manual._id);
+
+    console.log("Chunk generation completed:", chunkingResult);
+
+    await job.updateProgress(75);
+
+    // 6. Generate embeddings and upload vectors to Qdrant.
+    console.log("Starting Qdrant vectorization...");
+
+    const vectorizationResult = await uploadManualChunksToQdrant(manual._id);
+
+    console.log("Vectorization completed:", vectorizationResult);
+
+    await job.updateProgress(95);
+
+    // 6. Mark manual as completed.
     await Manual.findByIdAndUpdate(manualId, {
       status: "completed",
       pageCount: totalPages,
@@ -124,7 +144,10 @@ const processManual = async (job) => {
     return {
       manualId: manual._id.toString(),
       totalPages,
-      message: "PDF extracted and pages saved successfully.",
+      totalChunks: chunkingResult.totalChunks,
+      uploadedVectors: vectorizationResult.uploadedCount,
+      message:
+        "PDF processed, chunks generated, and vectors uploaded successfully.",
     };
   } catch (error) {
     console.error("Manual processing failed:", error.message);

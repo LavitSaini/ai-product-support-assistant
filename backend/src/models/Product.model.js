@@ -42,7 +42,16 @@ const productSchema = new Schema(
       default: {},
     },
 
-    imageUrl: String,
+    image: {
+      url: {
+        type: String,
+        default: null,
+      },
+      publicId: {
+        type: String,
+        default: null,
+      },
+    },
 
     isActive: {
       type: Boolean,

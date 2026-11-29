@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   generateProductManualUploadSignature,
+  getManualProcessingStatus,
   getProductManuals,
   getSingleManual,
   saveProductManualMetadata,
@@ -17,5 +18,6 @@ router.get(
 router.post("/:productId", checkAuth, saveProductManualMetadata);
 router.get("/product/:productId", getProductManuals);
 router.get("/:id", getSingleManual);
+router.get("/:id/status", checkAuth, getManualProcessingStatus);
 
 export default router;

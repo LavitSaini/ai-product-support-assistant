@@ -129,6 +129,11 @@ const manualPageSchema = new Schema(
       type: Number,
       default: 0,
     },
+
+    cleanedContent: {
+      type: String,
+      default: "",
+    },
   },
   {
     timestamps: true,
