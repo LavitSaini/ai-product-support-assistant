@@ -1,4 +1,3 @@
-
 import { Schema, model } from "mongoose";
 
 const conversationSchema = new Schema(
@@ -37,7 +36,21 @@ const conversationSchema = new Schema(
   },
   {
     timestamps: true,
-  }
+  },
+);
+
+// Only one active conversation per user per product
+conversationSchema.index(
+  {
+    userId: 1,
+    productId: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: "active",
+    },
+  },
 );
 
 conversationSchema.index({

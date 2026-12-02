@@ -12,6 +12,7 @@ node_modules/
 .env.*
 !.env.example
 !.env.sample
+.env*.local
 
 # ===================================
 # Build output
@@ -20,9 +21,44 @@ dist/
 build/
 out/
 .next/
-.expo/
 .turbo/
 coverage/
+
+# ===================================
+# Expo / React Native (frontend)
+# ===================================
+frontend/.expo/
+frontend/web-build/
+frontend/android/.gradle/
+frontend/android/app/build/
+frontend/ios/Pods/
+frontend/ios/build/
+
+frontend/expo-env.d.ts
+
+# Expo generated native directories (if using managed workflow)
+frontend/android/
+frontend/ios/
+
+.expo/
+web-build/
+
+# ===================================
+# Native secrets
+# ===================================
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+*.orig.*
+
+# ===================================
+# Metro
+# ===================================
+.metro-health-check*
+.metro/
 
 # ===================================
 # Logs
@@ -30,8 +66,12 @@ coverage/
 *.log
 logs/
 npm-debug.log*
+npm-debug.*
 yarn-debug.log*
+yarn-debug.*
+yarn-error.log*
 pnpm-debug.log*
+pnpm-debug.*
 
 # ===================================
 # Cache and temporary files
@@ -62,16 +102,6 @@ Desktop.ini
 *.swn
 
 # ===================================
-# Frontend (React Native / Expo)
-# ===================================
-frontend/.expo/
-frontend/web-build/
-frontend/android/.gradle/
-frontend/android/app/build/
-frontend/ios/Pods/
-frontend/ios/build/
-
-# ===================================
 # Backend
 # ===================================
 backend/uploads/
@@ -79,19 +109,23 @@ backend/temp/
 backend/logs/
 
 # ===================================
-# Dataset - generated/temporary files
+# Dataset
 # ===================================
 dataset/processed/
 dataset/temp/
 dataset/cache/
 
-# Python artifacts (if used later)
+# ===================================
+# Python artifacts
+# ===================================
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 
+# ===================================
 # Jupyter
+# ===================================
 .ipynb_checkpoints/
 
 # ===================================

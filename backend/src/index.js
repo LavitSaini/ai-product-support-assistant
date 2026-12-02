@@ -25,7 +25,7 @@ app.use(express.json());
 app.use(morgan("dev"));
 app.use(cookieParser());
 
-app.get("/api/v1/health", (req, res) => {
+app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "AI Product Support API is running!",
@@ -39,7 +39,7 @@ app.use("/api/manuals", manualRouter);
 app.use("/api/support", supportRouter);
 app.use("/api/conversation", conversationRouter);
 
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log("Server is listening on PORT " + PORT);
   connectDB(MONGODB_URI);
 });

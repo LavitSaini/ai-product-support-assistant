@@ -3,7 +3,8 @@ import Conversation from "../models/Conversation.model.js";
 import Product from "../models/Product.model.js";
 import Message from "../models/Message.model.js";
 
-export const createConversation = async (req, res) => {
+
+export const startConversation = async (req, res) => {
   try {
     const { productId } = req.body;
 
@@ -28,7 +29,23 @@ export const createConversation = async (req, res) => {
       });
     }
 
-    // Create conversation
+    // Check for an existing active conversation
+    const existingConversation = await Conversation.findOne({
+      userId: req.user._id,
+      productId: product._id,
+      status: "active",
+    });
+
+    if (existingConversation) {
+      return res.status(200).json({
+        success: true,
+        message: "Existing conversation retrieved successfully.",
+        data: existingConversation,
+        isExisting: true,
+      });
+    }
+
+    // Create a new conversation if one doesn't exist
     const conversation = await Conversation.create({
       userId: req.user._id,
       productId: product._id,
@@ -39,16 +56,18 @@ export const createConversation = async (req, res) => {
       success: true,
       message: "Conversation created successfully.",
       data: conversation,
+      isExisting: false,
     });
   } catch (error) {
-    console.error("Create conversation error:", error);
+    console.error("Start conversation error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Something went wrong while creating conversation.",
+      message: "Something went wrong while starting conversation.",
     });
   }
 };
+
 
 export const getUserConversations = async (req, res) => {
   try {

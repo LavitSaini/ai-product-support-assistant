@@ -1,3 +1,4 @@
+
 import User from "../models/User.model.js";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
@@ -6,41 +7,60 @@ dotenv.config();
 
 export const checkAuth = async (req, res, next) => {
   try {
-    const { token } = req.cookies;
+    // 1. Get token from cookie or Authorization header
+    const authHeader = req.headers.authorization;
 
+    const token =
+      req.cookies?.token ||
+      (authHeader?.startsWith("Bearer ")
+        ? authHeader.split(" ")[1]
+        : null);
+
+    // 2. Check whether token exists
     if (!token) {
       return res.status(401).json({
-        message: "Session Expired!",
+        success: false,
+        message: "Authentication required!",
       });
     }
 
-    try {
-      const { id } = jwt.verify(token, process.env.JWT_SECRET);
+    // 3. Verify JWT
+    const { id } = jwt.verify(token, process.env.JWT_SECRET);
 
-      const user = await User.findById(id).select("-password");
+    // 4. Find user
+    const user = await User.findById(id).select("-password");
 
-      if (!user) {
-        return res.status(400).json({
-          message: "Unauthorized - User not found",
-        });
-      }
-
-      req.user = user;
-      next();
-    } catch (error) {
-      if (error.name === "TokenExpiredError") {
-        return res.status(401).json({
-          message: "Unauthorized - Token expired",
-        });
-      }
+    if (!user) {
       return res.status(401).json({
+        success: false,
+        message: "Unauthorized - User not found",
+      });
+    }
+
+    // 5. Attach user to request
+    req.user = user;
+
+    next();
+  } catch (error) {
+    if (error.name === "TokenExpiredError") {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized - Token expired",
+      });
+    }
+
+    if (error.name === "JsonWebTokenError") {
+      return res.status(401).json({
+        success: false,
         message: "Unauthorized - Invalid token",
       });
     }
-  } catch (error) {
-    console.error("Error in checkAuth middleware:", error.stack);
-    return res.status(401).json({
-      message: "Unauthorized - An error occurred",
+
+    console.error("Error in checkAuth middleware:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error!",
     });
   }
 };

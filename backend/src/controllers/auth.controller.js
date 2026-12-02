@@ -32,12 +32,10 @@ export const register = async (req, res) => {
     }
 
     if (password.trim().length < 5) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Password contains minimum 5 characters!",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Password contains minimum 5 characters!",
+      });
     }
 
     const isUserAlreadyExists = await User.findOne({ email });
@@ -56,6 +54,7 @@ export const register = async (req, res) => {
     return res.status(200).json({
       success: true,
       user: { ...user._doc, password: undefined },
+      token,
       message: "Register Successful!",
     });
   } catch (error) {
@@ -98,12 +97,13 @@ export const login = async (req, res) => {
     }
 
     const token = await generateToken(user._id);
-    
+
     setCookies(token, res);
 
     return res.status(200).json({
       success: true,
       user: { ...user._doc, password: undefined },
+      token,
       message: "Login Successful!",
     });
   } catch (error) {
@@ -132,4 +132,8 @@ export const logout = async (req, res) => {
       .status(500)
       .json({ success: false, message: "Internal Server Error!" });
   }
+};
+
+export const checkAuthentication = async (req, res) => {
+  return res.status(200).json({ success: true, user: req.user });
 };

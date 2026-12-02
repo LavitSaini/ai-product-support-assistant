@@ -290,7 +290,7 @@ export const getSingleManual = async (req, res) => {
     // 2. Fetch manual and its associated product
     const manual = await Manual.findById(id)
       .populate("productId", "name brand modelNumber imageUrl")
-      .select("title version language status productId createdAt updatedAt")
+      .select("title version language status productId fileUrl createdAt updatedAt")
       .lean();
 
     if (!manual) {
