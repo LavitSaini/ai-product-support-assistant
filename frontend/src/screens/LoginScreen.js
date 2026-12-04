@@ -149,6 +149,15 @@ const LoginScreen = ({ navigation }) => {
             </Text>
           </TouchableOpacity>
 
+          <TouchableOpacity
+            onPress={() => navigation.navigate("AdminLogin")}
+            className="bg-teal-600 py-4 rounded-xl mt-5"
+          >
+            <Text className="text-white text-center font-bold">
+              Login as Administrator
+            </Text>
+          </TouchableOpacity>
+
           {/* Signup Navigation */}
           <View className="flex-row justify-center mt-8">
             <Text className="text-slate-500">New to AI Product Support?</Text>

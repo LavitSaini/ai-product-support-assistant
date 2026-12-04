@@ -16,6 +16,17 @@ import { uploadManualChunksToQdrant } from "../utils/manual-vectorization.util.j
 
 const QUEUE_NAME = "manual-processing";
 
+// Update BullMQ progress with structured information.
+const reportProgress = async (job, percentage, stage, message) => {
+  await job.updateProgress({
+    percentage,
+    stage,
+    message,
+  });
+
+  console.log(`[${percentage}%] ${stage}: ${message}`);
+};
+
 const processManual = async (job) => {
   const { manualId } = job.data;
 
@@ -28,26 +39,31 @@ const processManual = async (job) => {
   }
 
   try {
-    // 1. Update manual status
+    // 1. Initialize processing.
     await Manual.findByIdAndUpdate(manualId, {
       status: "processing",
       processingError: null,
     });
 
-    await job.updateProgress(10);
+    await reportProgress(job, 5, "starting", "Starting manual processing...");
 
-    console.log(`Manual found: ${manual.title}`);
-
-    // 2. Download PDF from Cloudinary
+    // 2. Download PDF.
     console.log("Downloading PDF from Cloudinary...");
+
+    await reportProgress(
+      job,
+      10,
+      "downloading",
+      "Downloading PDF from Cloudinary...",
+    );
 
     const pdfBuffer = await downloadPdf(manual.fileUrl);
 
-    console.log(`PDF downloaded successfully: ${pdfBuffer.length} bytes`);
+    console.log(`PDF downloaded: ${pdfBuffer.length} bytes`);
 
-    await job.updateProgress(30);
+    await reportProgress(job, 20, "downloaded", "PDF downloaded successfully.");
 
-    // 3. Extract PDF pages
+    // 3. Extract PDF pages.
     console.log("Extracting PDF pages...");
 
     const extractionResult = await extractPdfPages(pdfBuffer);
@@ -60,11 +76,21 @@ const processManual = async (job) => {
 
     console.log(`Total pages extracted: ${totalPages}`);
 
-    await job.updateProgress(70);
+    await reportProgress(
+      job,
+      30,
+      "extracted",
+      `${totalPages} PDF pages extracted successfully.`,
+    );
 
+    // 4. Reconstruct tables and prepare MongoDB operations.
     console.log("Reconstructing tables from PDF pages...");
 
-    const operations = pages.map((page) => {
+    const operations = [];
+
+    for (let index = 0; index < pages.length; index++) {
+      const page = pages[index];
+
       const tables = extractTablesFromPage({
         pageNumber: page.pageNumber,
         pageWidth: page.pageWidth,
@@ -76,7 +102,7 @@ const processManual = async (job) => {
         `Page ${page.pageNumber}: ${tables.length} table(s) detected.`,
       );
 
-      return {
+      operations.push({
         updateOne: {
           filter: {
             manualId: manual._id,
@@ -94,42 +120,81 @@ const processManual = async (job) => {
           },
           upsert: true,
         },
-      };
-    });
+      });
 
+      // Report table reconstruction progress from 35% to 50%.
+      const percentage = 35 + Math.round(((index + 1) / pages.length) * 15);
+
+      await reportProgress(
+        job,
+        percentage,
+        "reconstructing",
+        `Reconstructing tables: ${index + 1}/${totalPages} pages`,
+      );
+    }
+
+    // 5. Save extracted pages.
     console.log("Saving pages and reconstructed tables to MongoDB...");
 
     if (operations.length > 0) {
       await ManualPage.bulkWrite(operations);
     }
 
-    // Remove stale pages if the manual has fewer pages than before.
     await ManualPage.deleteMany({
       manualId: manual._id,
       pageNumber: { $gt: totalPages },
     });
 
-    await job.updateProgress(75);
+    await reportProgress(
+      job,
+      55,
+      "pages_saved",
+      `${totalPages} pages saved successfully.`,
+    );
 
-    // 5. Generate and save chunks in MongoDB.
+    // 6. Generate and save chunks.
     console.log("Generating manual chunks...");
+
+    await reportProgress(job, 60, "chunking", "Generating manual chunks...");
 
     const chunkingResult = await generateAndSaveManualChunks(manual._id);
 
     console.log("Chunk generation completed:", chunkingResult);
 
-    await job.updateProgress(75);
+    await reportProgress(
+      job,
+      70,
+      "chunking_completed",
+      `${chunkingResult.totalChunks} manual chunks generated.`,
+    );
 
-    // 6. Generate embeddings and upload vectors to Qdrant.
+    // 7. Generate embeddings and upload vectors to Qdrant.
     console.log("Starting Qdrant vectorization...");
 
-    const vectorizationResult = await uploadManualChunksToQdrant(manual._id);
+    await reportProgress(
+      job,
+      75,
+      "embedding",
+      "Generating embeddings and preparing vectors...",
+    );
+
+    const vectorizationResult = await uploadManualChunksToQdrant(
+      manual._id,
+      async ({ percentage, stage, message }) => {
+        await reportProgress(job, percentage, stage, message);
+      },
+    );
 
     console.log("Vectorization completed:", vectorizationResult);
 
-    await job.updateProgress(95);
+    await reportProgress(
+      job,
+      95,
+      "vectorizing",
+      `${vectorizationResult.uploadedCount} vectors uploaded to Qdrant.`,
+    );
 
-    // 6. Mark manual as completed.
+    // 8. Mark manual as completed.
     await Manual.findByIdAndUpdate(manualId, {
       status: "completed",
       pageCount: totalPages,
@@ -137,7 +202,12 @@ const processManual = async (job) => {
       processingError: null,
     });
 
-    await job.updateProgress(100);
+    await reportProgress(
+      job,
+      100,
+      "completed",
+      "Manual processing completed successfully.",
+    );
 
     console.log(`Manual processing completed: ${manual.title}`);
 
@@ -155,11 +225,19 @@ const processManual = async (job) => {
     const maxAttempts = Number(job.opts.attempts || 1);
     const isFinalAttempt = job.attemptsMade + 1 >= maxAttempts;
 
-    // Keep the manual available for retry if attempts remain.
     await Manual.findByIdAndUpdate(manualId, {
       status: isFinalAttempt ? "failed" : "processing",
       processingError: error.message,
     });
+
+    await reportProgress(
+      job,
+      0,
+      isFinalAttempt ? "failed" : "retrying",
+      isFinalAttempt
+        ? `Processing failed: ${error.message}`
+        : `Processing failed. Retrying: ${error.message}`,
+    );
 
     throw error;
   }

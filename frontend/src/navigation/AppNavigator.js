@@ -1,5 +1,4 @@
 
-import React from "react";
 import { View, Text, ActivityIndicator } from "react-native";
 
 import {
@@ -13,6 +12,11 @@ import { Ionicons } from "@expo/vector-icons";
 
 import LoginScreen from "../screens/LoginScreen";
 import RegisterScreen from "../screens/RegisterScreen";
+
+import AdminNavigator from "./AdminNavigator";
+
+import AdminLoginScreen from "../screens/admin/AdminLoginScreen";
+
 import HomeScreen from "../screens/HomeScreen";
 import CategoriesScreen from "../screens/CategoriesScreen";
 import ProductsScreen from "../screens/ProductsScreen";
@@ -82,7 +86,7 @@ function ConversationsNavigator() {
   );
 }
 
-// Bottom Tab Navigator
+// User Bottom Tab Navigator
 function MainTabNavigator() {
   return (
     <Tab.Navigator
@@ -128,10 +132,7 @@ function MainTabNavigator() {
         },
       })}
     >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-      />
+      <Tab.Screen name="Home" component={HomeScreen} />
 
       <Tab.Screen
         name="Products"
@@ -175,17 +176,14 @@ function MainTabNavigator() {
         }}
       />
 
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-      />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }
 
 // Root Navigator
 export default function AppNavigator() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, user } = useAuth();
 
   if (loading) {
     return (
@@ -203,10 +201,17 @@ export default function AppNavigator() {
     <NavigationContainer>
       <RootStack.Navigator screenOptions={{ headerShown: false }}>
         {isAuthenticated ? (
-          <RootStack.Screen
-            name="MainTabs"
-            component={MainTabNavigator}
-          />
+          user?.role === "admin" ? (
+            <RootStack.Screen
+              name="AdminDashboard"
+              component={AdminNavigator}
+            />
+          ) : (
+            <RootStack.Screen
+              name="MainTabs"
+              component={MainTabNavigator}
+            />
+          )
         ) : (
           <>
             <RootStack.Screen
@@ -217,6 +222,11 @@ export default function AppNavigator() {
             <RootStack.Screen
               name="Register"
               component={RegisterScreen}
+            />
+
+            <RootStack.Screen
+              name="AdminLogin"
+              component={AdminLoginScreen}
             />
           </>
         )}

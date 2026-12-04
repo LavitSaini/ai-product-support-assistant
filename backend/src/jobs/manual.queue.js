@@ -12,11 +12,15 @@ export const enqueueManualProcessing = async (manualId) => {
       manualId: manualId.toString(),
     },
     {
+      jobId: manualId.toString(),
+
       attempts: 3,
+
       backoff: {
         type: "exponential",
         delay: 5000,
       },
+
       removeOnComplete: 100,
       removeOnFail: 500,
     }
@@ -26,3 +30,4 @@ export const enqueueManualProcessing = async (manualId) => {
 };
 
 export default manualQueue;
+

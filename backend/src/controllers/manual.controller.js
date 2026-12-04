@@ -250,7 +250,7 @@ export const getProductManuals = async (req, res) => {
 
     // 3. Fetch manuals associated with this product
     const manuals = await Manual.find({ productId })
-      .select("title version language status createdAt updatedAt")
+      .select("title version language status createdAt updatedAt fileSize fileUrl")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -316,27 +316,11 @@ export const getSingleManual = async (req, res) => {
 
 export const getManualProcessingStatus = async (req, res) => {
   try {
-    const { id } = req.params;
+    const { manualId } = req.params;
 
-    // 1. Validate manual ID
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(404).json({
-        success: false,
-        message: "Manual not found!",
-      });
-    }
-
-    if (req.user.role !== "admin") {
-      return res.status(403).json({
-        success: false,
-        message: "Only admins can get manual processing status.",
-      });
-    }
-
-    // 2. Fetch manual from MongoDB
-    const manual = await Manual.findById(id)
-      .select("status pageCount processedAt processingError updatedAt")
-      .lean();
+    const manual = await Manual.findById(manualId).select(
+      "status processingError pageCount"
+    );
 
     if (!manual) {
       return res.status(404).json({
@@ -345,37 +329,55 @@ export const getManualProcessingStatus = async (req, res) => {
       });
     }
 
-    // 3. Find the associated BullMQ job
-    const job = await manualQueue.getJob(id);
+    const job = await manualQueue.getJob(manualId);
 
     let jobState = null;
-    let progress = null;
+    let progress = {
+      percentage: 0,
+      stage: manual.status,
+      message: "Waiting for processing.",
+    };
 
     if (job) {
       jobState = await job.getState();
-      progress = job.progress;
+
+      if (typeof job.progress === "object" && job.progress !== null) {
+        progress = job.progress;
+      } else if (typeof job.progress === "number") {
+        progress.percentage = job.progress;
+      }
     }
 
-    // 4. Return processing status
+    // The database status is authoritative once processing finishes.
+    if (manual.status === "completed") {
+      progress = {
+        percentage: 100,
+        stage: "completed",
+        message: "Manual processing completed successfully.",
+      };
+    } else if (manual.status === "failed") {
+      progress = {
+        percentage: progress.percentage || 0,
+        stage: "failed",
+        message: manual.processingError || "Manual processing failed.",
+      };
+    }
+
     return res.status(200).json({
       success: true,
-      data: {
-        manualId: id,
-        status: manual.status,
-        pageCount: manual.pageCount,
-        processedAt: manual.processedAt,
-        processingError: manual.processingError,
-        updatedAt: manual.updatedAt,
-        jobState,
-        progress,
-      },
+      manualId,
+      status: manual.status,
+      jobState,
+      progress,
+      processingError: manual.processingError || null,
+      pageCount: manual.pageCount || 0,
     });
   } catch (error) {
     console.error("Get manual processing status error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch manual processing status.",
+      message: "Unable to fetch manual processing status.",
     });
   }
 };

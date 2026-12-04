@@ -23,6 +23,25 @@ export const getAllActiveProducts = async (req, res) => {
   }
 };
 
+export const getAllProducts = async (req, res) => {
+  try {
+    const products = await Product.find()
+      .sort({ brand: 1, name: 1 })
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      count: products.length,
+      products,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch products!",
+    });
+  }
+};
+
 export const getSingleProduct = async (req, res) => {
   const { id } = req.params;
 

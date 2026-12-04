@@ -1,4 +1,3 @@
-
 import React, { useCallback, useState } from "react";
 import {
   View,
@@ -9,11 +8,16 @@ import {
   Modal,
   Pressable,
   RefreshControl,
+  Alert,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 
-import { getUserConversations, startConversation } from "../services/conversationService";
-import { getAllProducts } from "../services/productService";
+import {
+  getUserConversations,
+  startConversation,
+  deleteConversation,
+} from "../services/conversationService";
+import { getAllActiveProducts } from "../services/productService";
 
 export default function ConversationsScreen({ navigation }) {
   const [conversations, setConversations] = useState([]);
@@ -29,6 +33,8 @@ export default function ConversationsScreen({ navigation }) {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
 
+  const [deletingId, setDeletingId] = useState(null);
+
   const fetchData = async (showLoader = true) => {
     try {
       if (showLoader) setLoading(true);
@@ -36,20 +42,17 @@ export default function ConversationsScreen({ navigation }) {
 
       const [conversationData, productData] = await Promise.all([
         getUserConversations(),
-        getAllProducts(),
+        getAllActiveProducts(),
       ]);
 
-      setConversations(
-        Array.isArray(conversationData) ? conversationData : []
-      );
+      setConversations(Array.isArray(conversationData) ? conversationData : []);
 
       setProducts(Array.isArray(productData) ? productData : []);
     } catch (err) {
       console.error("Conversations fetch error:", err);
 
       setError(
-        err.response?.data?.message ||
-          "Unable to load your conversations."
+        err.response?.data?.message || "Unable to load your conversations.",
       );
     } finally {
       setLoading(false);
@@ -60,7 +63,7 @@ export default function ConversationsScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       fetchData();
-    }, [])
+    }, []),
   );
 
   const handleRefresh = () => {
@@ -108,11 +111,50 @@ export default function ConversationsScreen({ navigation }) {
       setActionError(
         err.response?.data?.message ||
           err.message ||
-          "Unable to start chat. Please try again."
+          "Unable to start chat. Please try again.",
       );
     } finally {
       setStartingChat(false);
     }
+  };
+
+  const handleDeleteConversation = (conversation) => {
+    Alert.alert(
+      "Delete Conversation",
+      "Are you sure you want to delete this conversation? All its messages will also be deleted.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              setDeletingId(conversation._id);
+              setActionError("");
+
+              await deleteConversation(conversation._id);
+
+              setConversations((previous) =>
+                previous.filter((item) => item._id !== conversation._id),
+              );
+            } catch (error) {
+              console.error("Delete conversation error:", error);
+
+              Alert.alert(
+                "Deletion Failed",
+                error.response?.data?.message ||
+                  "Unable to delete conversation. Please try again.",
+              );
+            } finally {
+              setDeletingId(null);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const getProductName = (conversation) => {
@@ -133,10 +175,7 @@ export default function ConversationsScreen({ navigation }) {
     if (!message) return "Start asking questions about this product.";
 
     return (
-      message.content ||
-      message.message ||
-      message.text ||
-      "Open conversation"
+      message.content || message.message || message.text || "Open conversation"
     );
   };
 
@@ -163,47 +202,54 @@ export default function ConversationsScreen({ navigation }) {
   };
 
   const renderConversation = ({ item }) => (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={() => openChat(item)}
-      className="mb-3 flex-row items-center rounded-2xl border border-gray-100 bg-white p-4"
-    >
-      <View className="mr-3 h-14 w-14 items-center justify-center rounded-2xl bg-blue-50">
+    <View className="mb-3 flex-row items-center rounded-2xl border border-gray-100 bg-white p-4">
+      {/* Conversation Details */}
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={() => openChat(item)}
+        className="mr-3 h-14 w-14 items-center justify-center rounded-2xl bg-blue-50"
+      >
         <Text className="text-2xl">📦</Text>
-      </View>
+      </TouchableOpacity>
 
-      <View className="flex-1">
-        <Text
-          numberOfLines={1}
-          className="text-base font-bold text-gray-900"
-        >
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={() => openChat(item)}
+        className="flex-1"
+      >
+        <Text numberOfLines={1} className="text-base font-bold text-gray-900">
           {getProductName(item)}
         </Text>
 
-        <Text
-          numberOfLines={1}
-          className="mt-1 text-sm text-gray-500"
-        >
+        <Text numberOfLines={1} className="mt-1 text-sm text-gray-500">
           {getLastMessage(item)}
         </Text>
-      </View>
 
-      <View className="ml-2 items-end">
-        <Text className="text-xs text-gray-400">
+        <Text className="mt-2 text-xs text-gray-400">
           {formatDate(item.lastMessageAt || item.updatedAt)}
         </Text>
-        <Text className="mt-2 text-lg text-blue-600">›</Text>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+
+      {/* Delete Button */}
+      <TouchableOpacity
+        onPress={() => handleDeleteConversation(item)}
+        disabled={deletingId === item._id}
+        className="ml-3 h-10 w-10 items-center justify-center rounded-xl bg-red-50"
+      >
+        {deletingId === item._id ? (
+          <ActivityIndicator size="small" color="#DC2626" />
+        ) : (
+          <Text className="text-lg">🗑️</Text>
+        )}
+      </TouchableOpacity>
+    </View>
   );
 
   if (loading) {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50">
         <ActivityIndicator size="large" color="#2563EB" />
-        <Text className="mt-3 text-gray-500">
-          Loading conversations...
-        </Text>
+        <Text className="mt-3 text-gray-500">Loading conversations...</Text>
       </View>
     );
   }
@@ -239,9 +285,7 @@ export default function ConversationsScreen({ navigation }) {
           activeOpacity={0.8}
           className="mt-4 flex-row items-center justify-center rounded-xl bg-white py-3"
         >
-          <Text className="font-bold text-teal-700">
-            + Start New Chat
-          </Text>
+          <Text className="font-bold text-teal-700">+ Start New Chat</Text>
         </TouchableOpacity>
       </View>
 
@@ -258,17 +302,13 @@ export default function ConversationsScreen({ navigation }) {
 
       {error ? (
         <View className="mx-5 rounded-xl bg-red-50 p-4">
-          <Text className="text-center text-sm text-red-600">
-            {error}
-          </Text>
+          <Text className="text-center text-sm text-red-600">{error}</Text>
 
           <TouchableOpacity
             onPress={() => fetchData()}
             className="mt-3 items-center"
           >
-            <Text className="font-semibold text-blue-600">
-              Try Again
-            </Text>
+            <Text className="font-semibold text-blue-600">Try Again</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -282,10 +322,7 @@ export default function ConversationsScreen({ navigation }) {
             flexGrow: 1,
           }}
           refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
           }
           ListEmptyComponent={
             <View className="flex-1 items-center justify-center py-12">
@@ -322,9 +359,7 @@ export default function ConversationsScreen({ navigation }) {
                 Select a Product
               </Text>
 
-              <TouchableOpacity
-                onPress={() => setShowProductPicker(false)}
-              >
+              <TouchableOpacity onPress={() => setShowProductPicker(false)}>
                 <Text className="text-2xl text-gray-400">×</Text>
               </TouchableOpacity>
             </View>
@@ -387,17 +422,13 @@ export default function ConversationsScreen({ navigation }) {
               disabled={!selectedProduct || startingChat}
               activeOpacity={0.8}
               className={`mt-4 items-center rounded-xl py-4 ${
-                !selectedProduct || startingChat
-                  ? "bg-blue-300"
-                  : "bg-blue-600"
+                !selectedProduct || startingChat ? "bg-blue-300" : "bg-blue-600"
               }`}
             >
               {startingChat ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text className="font-bold text-white">
-                  Start Chat
-                </Text>
+                <Text className="font-bold text-white">Start Chat</Text>
               )}
             </TouchableOpacity>
           </View>

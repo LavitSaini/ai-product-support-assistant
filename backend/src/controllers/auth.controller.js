@@ -1,6 +1,7 @@
 import User from "../models/User.model.js";
 import bcrypt from "bcrypt";
 import { generateToken, setCookies } from "../utils/auth.util.js";
+import "dotenv/config";
 
 export const register = async (req, res) => {
   try {
@@ -80,7 +81,7 @@ export const login = async (req, res) => {
         .json({ success: false, message: "Password is required!" });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email, role: "user" });
 
     if (!user) {
       return res
@@ -136,4 +137,75 @@ export const logout = async (req, res) => {
 
 export const checkAuthentication = async (req, res) => {
   return res.status(200).json({ success: true, user: req.user });
+};
+
+export const adminLogin = async (req, res) => {
+  try {
+    const { email, password, key } = req.body;
+
+    if (key !== process.env.ADMIN_SECRET_KEY) {
+      return res.status(403).json({
+        success: false,
+        message: "Wrong Admin Secret Key!",
+      });
+    }
+
+    if (!email?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required!",
+      });
+    }
+
+    if (!password?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Password is required!",
+      });
+    }
+
+    const admin = await User.findOne({
+      email: email.trim().toLowerCase(),
+      role: "admin",
+    });
+
+    if (!admin) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid admin credentials!",
+      });
+    }
+
+    const isPasswordCorrect = await bcrypt.compare(password, admin.password);
+
+    if (!isPasswordCorrect) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid admin credentials!",
+      });
+    }
+
+    const token = await generateToken(admin._id);
+
+    setCookies(token, res);
+
+    return res.status(200).json({
+      success: true,
+      user: {
+        _id: admin._id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+      },
+      token,
+      message: "Admin login successful!",
+    });
+  } catch (error) {
+    console.error("Admin login error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error!",
+    });
+  }
 };

@@ -59,7 +59,10 @@ const generateEmbeddingWithRetry = async (
   }
 };
 
-export const uploadManualChunksToQdrant = async (manualId) => {
+export const uploadManualChunksToQdrant = async (
+  manualId,
+  onProgress = async () => {}
+) => {
   if (!manualId) {
     throw new Error("Manual ID is required.");
   }
@@ -74,13 +77,16 @@ export const uploadManualChunksToQdrant = async (manualId) => {
     throw new Error("No manual chunks found in MongoDB.");
   }
 
-  console.log("Total chunks found:", chunks.length);
+  const totalChunks = chunks.length;
+
+  console.log("Total chunks found:", totalChunks);
   console.log("Generating embeddings and uploading to Qdrant...\n");
 
   let uploadedCount = 0;
+  let embeddedCount = 0;
 
   // 1. Generate embeddings and upload in batches.
-  for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
+  for (let i = 0; i < totalChunks; i += BATCH_SIZE) {
     const batch = chunks.slice(i, i + BATCH_SIZE);
     const points = [];
 
@@ -106,9 +112,22 @@ export const uploadManualChunksToQdrant = async (manualId) => {
         },
       });
 
+      embeddedCount++;
+
+      // Embedding stage: 75% to 85%.
+      const embeddingPercentage =
+        75 + Math.floor((embeddedCount / totalChunks) * 10);
+
+      await onProgress({
+        percentage: embeddingPercentage,
+        stage: "embedding",
+        message: `Generated embeddings for ${embeddedCount}/${totalChunks} chunks.`,
+      });
+
       await delay(DELAY_MS);
     }
 
+    // Upload this batch to Qdrant.
     await qdrantClient.upsert(COLLECTION_NAME, {
       points,
       wait: true,
@@ -117,8 +136,18 @@ export const uploadManualChunksToQdrant = async (manualId) => {
     uploadedCount += points.length;
 
     console.log(
-      `Uploaded ${uploadedCount}/${chunks.length} chunks.`
+      `Uploaded ${uploadedCount}/${totalChunks} chunks.`
     );
+
+    // Qdrant upload stage: 85% to 95%.
+    const uploadPercentage =
+      85 + Math.floor((uploadedCount / totalChunks) * 10);
+
+    await onProgress({
+      percentage: uploadPercentage,
+      stage: "vectorizing",
+      message: `Uploaded ${uploadedCount}/${totalChunks} vectors to Qdrant.`,
+    });
   }
 
   // 2. Remove outdated vectors after all current vectors
@@ -145,9 +174,15 @@ export const uploadManualChunksToQdrant = async (manualId) => {
 
   console.log("Outdated Qdrant vectors cleanup completed.");
 
+  await onProgress({
+    percentage: 95,
+    stage: "vectorization_completed",
+    message: `All ${uploadedCount} vectors uploaded. Outdated vectors cleaned up.`,
+  });
+
   return {
     manualId: manualId.toString(),
-    totalChunks: chunks.length,
+    totalChunks,
     uploadedCount,
     message: "Manual embeddings uploaded to Qdrant successfully.",
   };

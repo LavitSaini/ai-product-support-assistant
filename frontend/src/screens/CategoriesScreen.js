@@ -7,7 +7,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 
-import { getAllProducts } from "../services/productService";
+import { getAllActiveProducts } from "../services/productService";
 
 const getCategoryIcon = (category) => {
   const value = category.toLowerCase();
@@ -30,7 +30,7 @@ export default function CategoriesScreen({ navigation }) {
       setLoading(true);
       setError("");
 
-      const products = await getAllProducts();
+      const products = await getAllActiveProducts();
 
       // Extract unique category names
       const uniqueCategories = [

@@ -18,6 +18,6 @@ router.get(
 router.post("/:productId", checkAuth, saveProductManualMetadata);
 router.get("/product/:productId", getProductManuals);
 router.get("/:id", getSingleManual);
-router.get("/:id/status", checkAuth, getManualProcessingStatus);
+router.get("/:manualId/status", checkAuth, getManualProcessingStatus);
 
 export default router;

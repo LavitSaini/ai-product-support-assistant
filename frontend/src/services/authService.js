@@ -33,3 +33,17 @@ export const checkAuthentication = async () => {
   const { user } = response.data;
   return user ?? null;
 };
+
+export const adminLoginUser = async (credentials) => {
+  const response = await api.post("/auth/admin/login", credentials);
+
+  const { token, user } = response.data;
+
+  if (!token || user?.role !== "admin") {
+    throw new Error("Invalid admin authentication response!");
+  }
+
+  await saveToken(token);
+
+  return response.data;
+};
