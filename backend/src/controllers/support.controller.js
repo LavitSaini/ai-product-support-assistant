@@ -106,7 +106,7 @@ export const chatWithSupport = async (req, res) => {
       }));
 
     // 8. Generate answer using Groq
-    const answer = await generateSupportAnswer({
+    const structuredAnswer = await generateSupportAnswer({
       question: question.trim(),
 
       product: {
@@ -133,7 +133,8 @@ export const chatWithSupport = async (req, res) => {
     const assistantMessage = await Message.create({
       conversationId: conversation._id,
       role: "assistant",
-      content: answer,
+      content: structuredAnswer.summary,
+      structuredResponse: structuredAnswer,
       sources,
     });
 

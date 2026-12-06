@@ -1,4 +1,3 @@
-
 import { Schema, model } from "mongoose";
 
 const messageSchema = new Schema(
@@ -20,6 +19,11 @@ const messageSchema = new Schema(
       type: String,
       required: true,
       trim: true,
+    },
+
+    structuredResponse: {
+      type: Schema.Types.Mixed,
+      default: null,
     },
 
     sources: [
@@ -54,7 +58,7 @@ const messageSchema = new Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 messageSchema.index({

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   View,
@@ -178,6 +178,106 @@ export default function ChatScreen({ route, navigation }) {
     );
   };
 
+  const renderStructuredAnswer = (response, fallbackContent) => {
+    if (!response) {
+      // Backward compatibility for old messages.
+      return (
+        <Text className="text-[15px] leading-6 text-gray-800">
+          {fallbackContent}
+        </Text>
+      );
+    }
+
+    return (
+      <View>
+        {/* Answer title */}
+        <Text className="text-base font-bold text-gray-900">
+          {response.title || "Product Support"}
+        </Text>
+
+        {/* Summary */}
+        {response.summary ? (
+          <Text className="mt-2 text-[14px] leading-6 text-gray-700">
+            {response.summary}
+          </Text>
+        ) : null}
+
+        {/* Procedure steps */}
+        {response.steps?.length > 0 && (
+          <View className="mt-4">
+            <Text className="mb-3 text-sm font-bold text-gray-900">
+              Follow these steps
+            </Text>
+
+            {response.steps.map((step, index) => (
+              <View key={index} className="mb-3 flex-row items-start">
+                <View className="mr-3 h-7 w-7 items-center justify-center rounded-full bg-teal-100">
+                  <Text className="text-xs font-bold text-teal-800">
+                    {step.step || index + 1}
+                  </Text>
+                </View>
+
+                <Text className="flex-1 pt-1 text-[14px] leading-6 text-gray-700">
+                  {step.instruction}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* Safety warnings */}
+        {response.warnings?.length > 0 && (
+          <View className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <View className="mb-2 flex-row items-center">
+              <Ionicons name="warning-outline" size={17} color="#B45309" />
+
+              <Text className="ml-2 text-sm font-bold text-amber-800">
+                Safety precautions
+              </Text>
+            </View>
+
+            {response.warnings.map((warning, index) => (
+              <Text
+                key={index}
+                className="mb-1 text-[13px] leading-5 text-amber-900"
+              >
+                {"• "}
+                {warning}
+              </Text>
+            ))}
+          </View>
+        )}
+
+        {/* Additional notes */}
+        {response.additionalNotes?.length > 0 && (
+          <View className="mt-3 rounded-xl bg-blue-50 p-3">
+            <View className="mb-2 flex-row items-center">
+              <Ionicons
+                name="information-circle-outline"
+                size={17}
+                color="#1D4ED8"
+              />
+
+              <Text className="ml-2 text-sm font-bold text-blue-800">
+                Additional information
+              </Text>
+            </View>
+
+            {response.additionalNotes.map((note, index) => (
+              <Text
+                key={index}
+                className="mb-1 text-[13px] leading-5 text-blue-900"
+              >
+                {"• "}
+                {note}
+              </Text>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  };
+
   // Render individual message
   const renderMessage = ({ item }) => {
     const isUser = item.role === "user";
@@ -199,13 +299,13 @@ export default function ChatScreen({ route, navigation }) {
               : "rounded-bl-sm border border-gray-100 bg-white"
           }`}
         >
-          <Text
-            className={`text-[15px] leading-6 ${
-              isUser ? "text-white" : "text-gray-800"
-            }`}
-          >
-            {item.content}
-          </Text>
+          {isUser ? (
+            <Text className="text-[15px] leading-6 text-white">
+              {item.content}
+            </Text>
+          ) : (
+            renderStructuredAnswer(item.structuredResponse, item.content)
+          )}
 
           {!isUser && renderSources(item.sources)}
 

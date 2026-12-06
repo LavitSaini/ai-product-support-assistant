@@ -1,7 +1,8 @@
 import axios from "axios";
 import { getToken } from "./tokenStorage";
 
-const API_BASE_URL = "http://192.168.1.9:8080/api";
+const API_BASE_URL =
+  "https://ai-product-support-assistant-w6ow.onrender.com/api";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -12,7 +13,6 @@ const api = axios.create({
 
 api.interceptors.request.use(
   async (config) => {
-
     const token = await getToken();
 
     if (token) {
