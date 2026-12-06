@@ -243,10 +243,38 @@ const processManual = async (job) => {
   }
 };
 
+let worker;
+
+const shutdown = async (signal) => {
+  console.log(`${signal} received. Shutting down manual worker...`);
+
+  try {
+    if (worker) {
+      await worker.close();
+      console.log("BullMQ worker closed successfully.");
+    }
+
+    await redisConnection.quit();
+    console.log("Redis connection closed.");
+
+    await mongoose.disconnect();
+    console.log("MongoDB connection closed.");
+
+    process.exit(0);
+  } catch (error) {
+    console.error("Worker shutdown failed:", error);
+    process.exit(1);
+  }
+};
+
 const startWorker = async () => {
+  if (!process.env.MONGODB_URI) {
+    throw new Error("MONGODB_URI environment variable is missing.");
+  }
+
   await connectDB(process.env.MONGODB_URI);
 
-  const worker = new Worker(QUEUE_NAME, processManual, {
+  worker = new Worker(QUEUE_NAME, processManual, {
     connection: redisConnection,
     concurrency: 1,
   });
@@ -269,7 +297,18 @@ const startWorker = async () => {
   return worker;
 };
 
-startWorker().catch((error) => {
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+startWorker().catch(async (error) => {
   console.error("Worker startup error:", error);
+
+  try {
+    await redisConnection.quit();
+    await mongoose.disconnect();
+  } catch (shutdownError) {
+    console.error("Startup cleanup error:", shutdownError);
+  }
+
   process.exit(1);
 });

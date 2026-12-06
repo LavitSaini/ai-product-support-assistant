@@ -6,7 +6,6 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import connectDB from "./config/db.js";
 
-
 import authRouter from "./routes/auth.route.js";
 import productRouter from "./routes/product.route.js";
 import manualRouter from "./routes/manual.route.js";
@@ -39,7 +38,17 @@ app.use("/api/manuals", manualRouter);
 app.use("/api/support", supportRouter);
 app.use("/api/conversation", conversationRouter);
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log("Server is listening on PORT " + PORT);
-  connectDB(MONGODB_URI);
-});
+const startServer = async () => {
+  try {
+    await connectDB(MONGODB_URI);
+
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server is running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("API startup failed:", error);
+    process.exit(1);
+  }
+};
+
+startServer();

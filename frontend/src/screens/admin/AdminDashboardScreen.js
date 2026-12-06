@@ -17,15 +17,7 @@ const AdminDashboardScreen = ({ navigation }) => {
       color: "#2563EB",
       background: "#EFF6FF",
       screen: "ManageProducts",
-    },
-    {
-      title: "Manage Manuals",
-      description: "Upload and manage product manuals",
-      icon: "document-text-outline",
-      color: "#7C3AED",
-      background: "#F5F3FF",
-      screen: "ManageManuals",
-    },
+    }
   ];
 
   return (

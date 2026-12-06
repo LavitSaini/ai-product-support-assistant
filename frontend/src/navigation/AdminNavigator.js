@@ -2,7 +2,6 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
 import AdminDashboardScreen from "../screens/admin/AdminDashboardScreen";
 import ManageProductsScreen from "../screens/admin/ManageProductsScreen";
-import ManageManualsScreen from "../screens/admin/ManageManualsScreen";
 import AdminProductDetailsScreen from "../screens/admin/AdminProductDetailsScreen";
 
 const Stack = createNativeStackNavigator();
@@ -24,8 +23,6 @@ const AdminNavigator = () => {
         name="AdminProductDetails"
         component={AdminProductDetailsScreen}
       />
-
-      <Stack.Screen name="ManageManuals" component={ManageManualsScreen} />
     </Stack.Navigator>
   );
 };

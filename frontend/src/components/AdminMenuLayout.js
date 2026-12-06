@@ -23,11 +23,6 @@ const menuItems = [
     icon: "cube-outline",
     screen: "ManageProducts",
   },
-  {
-    title: "Manage Manuals",
-    icon: "document-text-outline",
-    screen: "ManageManuals",
-  },
 ];
 
 const AdminMenuLayout = ({
